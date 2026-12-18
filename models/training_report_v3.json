@@ -1,0 +1,104 @@
+{
+  "best_f1": 0.92,
+  "optimal_threshold": 0.55,
+  "temperature": 0.7656,
+  "input_size": 160,
+  "val_final": {
+    "threshold": 0.55,
+    "optimal_f1_threshold": 0.3795,
+    "optimal_far_threshold": 0.55,
+    "accuracy": 0.94,
+    "precision": 0.9583,
+    "recall": 0.92,
+    "specificity": 0.96,
+    "f1": 0.9388,
+    "macro_f1": 0.94,
+    "mcc": 0.8807,
+    "far": 0.04,
+    "roc_auc": 0.9808,
+    "pr_auc": 0.9837,
+    "recall_at_far_5pct": 0.92,
+    "recall_at_far_10pct": 0.92,
+    "brier_score": 0.0536,
+    "ece": 0.0696,
+    "mean_confidence": 0.938,
+    "mean_tp_confidence": 0.949,
+    "mean_fp_confidence": 0.7443,
+    "confidence_gap_tp_vs_fp": 0.2048,
+    "ci95_f1": [
+      0.8571,
+      1.0
+    ],
+    "ci95_accuracy": [
+      0.88,
+      1.0
+    ],
+    "ci95_roc_auc": [
+      0.9407,
+      1.0
+    ],
+    "confusion_matrix": [
+      [
+        24,
+        1
+      ],
+      [
+        2,
+        23
+      ]
+    ],
+    "avg_clip_latency_ms": 29.03,
+    "p95_clip_latency_ms": 30.25,
+    "throughput_clips_per_sec": 34.45,
+    "temperature": 0.7656
+  },
+  "test_final": {
+    "threshold": 0.55,
+    "optimal_f1_threshold": 0.2524,
+    "optimal_far_threshold": 0.9934,
+    "accuracy": 0.625,
+    "precision": 0.625,
+    "recall": 0.625,
+    "specificity": 0.625,
+    "f1": 0.625,
+    "macro_f1": 0.625,
+    "mcc": 0.25,
+    "far": 0.375,
+    "roc_auc": 0.668,
+    "pr_auc": 0.6964,
+    "recall_at_far_5pct": 0.1875,
+    "recall_at_far_10pct": 0.1875,
+    "brier_score": 0.2792,
+    "ece": 0.2771,
+    "mean_confidence": 0.8407,
+    "mean_tp_confidence": 0.8583,
+    "mean_fp_confidence": 0.8475,
+    "confidence_gap_tp_vs_fp": 0.0107,
+    "ci95_f1": [
+      0.4167,
+      0.8
+    ],
+    "ci95_accuracy": [
+      0.4375,
+      0.7812
+    ],
+    "ci95_roc_auc": [
+      0.4667,
+      0.8542
+    ],
+    "confusion_matrix": [
+      [
+        10,
+        6
+      ],
+      [
+        6,
+        10
+      ]
+    ],
+    "avg_clip_latency_ms": 6804.02,
+    "p95_clip_latency_ms": 8352.77,
+    "throughput_clips_per_sec": 0.15,
+    "temperature": 0.7656
+  }
+}

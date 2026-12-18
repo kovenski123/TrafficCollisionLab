@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TrafficCollisionLab · Vehicle Intelligence</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="logo">T<span>●</span></div>
+    <span class="rail-active" title="Phân tích">▦</span>
+    <span title="Camera">◉</span>
+    <span title="Dữ liệu">▥</span>
+    <div class="rail-bottom">LAB<br><small>01</small></div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div class="brand"><strong>TRAFFIC<span>COLLISION</span>LAB</strong><small>LAB / VISION SYSTEM / 001</small></div>
+      <div class="top-right"><span class="live-dot"></span> LOCAL SYSTEM <span class="divider"></span> YOLO26S + BYTETRACK</div>
+    </header>
+    <div class="content">
+      <div class="heading"><div><div class="eyebrow">THỰC NGHIỆM · PHÂN TÍCH VIDEO GIAO THÔNG</div><h1>Giám sát <em>tương tác xe</em></h1><p>Phát hiện phương tiện, theo dõi quỹ đạo; có thể thêm mô hình video huấn luyện trên ACCIDENT để gắn cờ va chạm.</p></div><span class="build">PROTOTYPE<br>v0.2 / CCTV</span></div>
+      <section class="notice"><span>!</span><div><strong>Không phải hệ thống kết luận tai nạn</strong><p>Box giao nhau hoặc xe tiếp cận không chứng minh được va chạm. Nếu chưa có checkpoint, chỉ chạy luật gắn cờ. Checkpoint sau huấn luyện cũng cần đánh giá trên luồng liên tục và người xác minh cảnh báo.</p></div></section>
+      <div class="layout">
+        <div class="left">
+          <section class="panel source-panel">
+            <div class="panel-head"><span class="index">01 / INPUT</span><h2>Chọn nguồn video</h2></div>
+            <div class="source-options"><button class="source selected" data-source="sample"><span class="source-icon">▶</span><strong>Video giao thông mẫu</strong><small>20 giây · nhiều phương tiện · không phải video tai nạn</small></button><button class="source" data-source="accident"><span class="source-icon">◆</span><strong>Video có va chạm mẫu</strong><small>ACCIDENT · camera cố định · nhãn ở khoảng 6,17 giây</small></button><button class="source" data-source="upload"><span class="source-icon">↑</span><strong>Tải video của bạn</strong><small>MP4, MOV, AVI, MKV · tối đa 250 MB</small></button></div>
+            <div id="uploadBox" class="upload" hidden><label for="file">Chọn video từ máy của bạn</label><input id="file" type="file" accept=".mp4,.mov,.avi,.mkv,video/*"><small id="filename">Chưa chọn tệp</small></div>
+            <div class="control-line"><label for="duration">Phân tích đoạn đầu</label><div><input id="duration" type="range" min="5" max="35" value="20"><output id="durationValue">20 giây</output></div></div>
+            <div class="control-line"><label for="fullVideo">Phân tích toàn bộ video</label><input id="fullVideo" type="checkbox"></div>
+            <div class="control-line"><label for="verifierWindow">Cửa sổ hình ảnh 3D CNN</label><select id="verifierWindow"><option value="0.75">0,75 giây</option><option value="1.0">1 giây</option><option value="1.25" selected>1,25 giây</option></select></div>
+            <button id="start" class="primary">Bắt đầu phân tích <span>↗</span></button><p class="help">Chạy ngay trên máy của bạn · video không được tải lên Internet. Lần đầu khởi động mô hình có thể mất một chút thời gian.</p>
+          </section>
+          <section class="panel workflow"><div class="panel-head"><span class="index">02 / PIPELINE</span><h2>Luồng xử lý</h2></div><div class="steps"><div><b>01</b><span>YOLO26s <small>Phát hiện xe / bus / truck / xe máy (NMS-free)</small></span></div><div><b>02</b><span>ByteTrack <small>Gán ID và theo dõi qua khung hình</small></span></div><div><b>03</b><span>Quỹ đạo 1.0s <small>Giảm tốc / ngoặt hướng · lọc vượt xe</small></span></div><div><b>04</b><span>R(2+1)D-18 / Clip 5s <small>Xác thực 3D CNN &amp; tự cắt clip bằng chứng 5 giây</small></span></div></div></section>
+        </div>
+        <div class="right">
+          <section class="panel screen-panel"><div class="panel-head inline"><div><span class="index">03 / VISUAL MONITOR</span><h2>Khung hình phân tích</h2></div><span id="statePill" class="pill">CHỜ VIDEO</span></div><div class="screen" id="screen"><div class="placeholder" id="placeholder"><div class="cross">⊞</div><strong>Chờ tín hiệu video</strong><small>Chọn nguồn và nhấn “Bắt đầu phân tích”</small></div><img id="preview" alt="Khung hình có box và ID xe" hidden><video id="playback" controls playsinline hidden></video><div id="screenLabel" class="screen-label" hidden>YOLO26S / BYTETRACK / LOCAL</div></div><div class="progress-row"><div><span id="progressText">Sẵn sàng</span><span id="progressCount">0 / 0 khung</span></div><div class="progress"><div id="bar"></div></div></div></section>
+          <section class="verdict" id="verdictBanner" hidden><div class="verdict-badge" id="verdictBadge">KẾT LUẬN</div><div class="verdict-body"><strong id="verdictTitle">—</strong><p id="verdictSummary">—</p></div><div class="verdict-actions"><span class="verdict-conf" id="verdictConf">—</span><button id="verdictJump" class="verdict-btn" hidden>▶ Xem điểm va chạm</button><a id="verdictClip" class="verdict-btn" target="_blank" rel="noopener" hidden>↗ Clip 5s</a></div></section>
+          <div class="stats"><div class="stat"><small>PHƯƠNG TIỆN ĐÃ THEO DÕI</small><strong id="vehicleCount">—</strong><span>Track ID duy nhất</span></div><div class="stat amber"><small>TÌNH HUỐNG NGHI VẤN</small><strong id="eventCount">—</strong><span>Chờ người xem xác minh</span></div><div class="stat"><small>TIẾN TRÌNH</small><strong id="percent">0%</strong><span id="mode">Chưa bắt đầu</span></div></div>
+          <section class="panel events-panel"><div class="panel-head inline"><div><span class="index">04 / INCIDENT REVIEW</span><h2>Điểm cần xem lại</h2></div><span class="subtle">KHÔNG PHẢI NHÃN TAI NẠN</span></div><div id="events" class="events-empty">Chưa có tình huống nào cần xem lại. Điều này không chứng minh video không có tai nạn.</div><div id="downloads" class="downloads" hidden><a id="videoLink" target="_blank" rel="noopener">↗ Video đã chú thích</a><a id="tracksLink">↓ CSV quỹ đạo</a><a id="eventsLink">↓ CSV ứng viên</a><a id="modelLink">↓ CSV cờ mô hình</a></div></section>
+          <section class="panel charts-panel" id="chartsPanel" hidden><div class="panel-head inline"><div><span class="index">05 / PAIRWISE INTERACTION &amp; CONFIDENCE</span><h2 id="chartsTitle">Biểu đồ tương tác cặp xe &amp; R(2+1)D-18</h2></div><span class="subtle" id="chartsSub">NHẤN VÀO BIỂU ĐỒ ĐỂ TUA VIDEO</span></div><div class="chart-stack"><div class="chart-box"><div class="chart-meta"><span>Normalized Center Distance (Khoảng cách tâm chuẩn hoá)</span><small id="distLegend">—</small></div><canvas id="distChart" height="120"></canvas></div><div class="chart-box"><div class="chart-meta"><span>BBox IoU (Độ chồng lấn khung xe)</span><small id="iouLegend">—</small></div><canvas id="iouChart" height="120"></canvas></div><div class="chart-box"><div class="chart-meta"><span>R(2+1)D-18 Crash Probability (Độ tự tin va chạm theo thời gian)</span><small id="probLegend">—</small></div><canvas id="probChart" height="130"></canvas></div></div></section>
+          <section class="panel report-panel" id="reportPanel" hidden><div class="panel-head inline"><div><span class="index">06 / FORENSIC INCIDENT REPORT &amp; ACTIVE LEARNING</span><h2 id="reportTitle">Biên bản mô tả hiện trường (3 khoảnh khắc)</h2></div><span class="subtle" id="reportTier">—</span></div><img id="reportStoryboard" class="storyboard-img" alt="Ảnh 3 khoảnh khắc Trước - Trong - Sau va chạm" hidden><div class="report-grid"><div class="report-kv"><small>PHƯƠNG TIỆN LIÊN QUAN</small><strong id="reportVehicles">—</strong></div><div class="report-kv"><small>CƠ CHẾ VA CHẠM</small><strong id="reportMech">—</strong></div><div class="report-kv"><small>ĐỘ TỰ TIN 3 TẦNG (YOLO · ĐỘNG HỌC · R(2+1)D)</small><strong id="reportConf3">—</strong></div></div><p id="reportNarrative" class="report-narrative"></p><div class="report-footer"><div class="downloads" style="margin:0"><a id="reportMdLink">↓ Biên bản (.md)</a><a id="reportJsonLink">↓ JSON Sự cố</a></div><div class="feedback-bar"><span>Active Learning:</span><button class="fb-btn good" data-fb="true_accident">✓ Đúng tai nạn</button><button class="fb-btn warn" data-fb="minor_contact">~ Va quệt nhẹ</button><button class="fb-btn bad" data-fb="false_alarm">✕ Báo giả</button><small id="feedbackStatus"></small></div></div></section>
+        </div>
+      </div>
+      <footer>TRAFFICCOLLISIONLAB · BẢN THỬ NGHIỆM NGHIÊN CỨU <span>VÕ THANH NGUYÊN KHANG / 24520773</span></footer>
+    </div>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body></html>

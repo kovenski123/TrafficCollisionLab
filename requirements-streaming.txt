@@ -1,0 +1,10 @@
+confluent-kafka>=2.6,<3
+psycopg2-binary>=2.9,<3
+streamlit>=1.39,<2
+pandas>=2.2,<3
+requests>=2.32,<3
+opencv-python-headless>=4.8
+numpy>=1.26,<3
+ultralytics>=8.3,<9
+torch>=2.3,<3
+lap>=0.5

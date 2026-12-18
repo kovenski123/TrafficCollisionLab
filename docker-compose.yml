@@ -1,0 +1,208 @@
+# SE363 Real-Time CCTV Collision Detection & Reporting Platform
+# Core stack: Edge CCTV Ingestion -> Kafka (KRaft) -> Spark Structured Streaming
+#             -> PostgreSQL 16 + Streamlit (:8501) + Host Ollama Qwen3-VL-8B
+# Optional profiles:
+#   docker compose --profile airflow up -d
+#   docker compose --profile hadoop up -d
+#   docker compose --profile airflow --profile hadoop up -d
+
+services:
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: se363-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_LOG_RETENTION_HOURS: 24
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: se363-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-traffic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-traffic}
+      POSTGRES_DB: ${POSTGRES_DB:-traffic_incidents}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./src/streaming/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-traffic} -d ${POSTGRES_DB:-traffic_incidents}"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+
+  edge-cctv-ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile.streaming
+    container_name: se363-edge-cctv
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_INCIDENTS: incidents.facts
+      CCTV_EVIDENCE_DIR: /shared/evidence
+      CCTV_RUNTIME_DIR: /shared/runtime
+    volumes:
+      - ./:/app
+      - shared_evidence:/shared/evidence
+      - shared_datalake:/shared/datalake
+    command: >
+      python -m src.streaming.edge_cctv_ingestion
+      --source ${CCTV_SOURCE:-samples/real_videos/c_fIpDR79Wo_00.mp4}
+      --camera-id ${CCTV_CAMERA_ID:-CAM_CCTV_01}
+      --location "${CCTV_LOCATION:-Nga tu CCTV 01}"
+      --bootstrap-servers kafka:9092
+      --tracker botsort
+      --replay
+      --loop
+    restart: unless-stopped
+
+  spark-streaming:
+    image: apache/spark:3.5.3-python3
+    container_name: se363-spark-streaming
+    user: root
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    working_dir: /app
+    environment:
+      PYTHONPATH: /app
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_INCIDENTS: incidents.facts
+      POSTGRES_DSN: postgresql://${POSTGRES_USER:-traffic}:${POSTGRES_PASSWORD:-traffic}@postgres:5432/${POSTGRES_DB:-traffic_incidents}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3-vl:8b}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-5120}
+      VLM_MODE: ${VLM_MODE:-ollama}
+      EMBEDDED_AI: ${EMBEDDED_AI:-1}
+      CCTV_EVIDENCE_DIR: /shared/evidence
+      CCTV_RUNTIME_DIR: /shared/runtime
+      LAKE_BASE_URI: ${LAKE_BASE_URI:-/shared/datalake}
+    volumes:
+      - ./:/app
+      - ivy_cache:/root/.ivy2
+      - shared_evidence:/shared/evidence
+      - shared_datalake:/shared/datalake
+    command: >
+      sh -c "pip install -q psycopg2-binary confluent-kafka &&
+             /opt/spark/bin/spark-submit
+             --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+             /app/src/streaming/spark_cctv_job.py"
+    restart: unless-stopped
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile.streaming
+    container_name: se363-streamlit
+    depends_on:
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8501:8501"
+    environment:
+      PYTHONPATH: /app
+      POSTGRES_DSN: postgresql://${POSTGRES_USER:-traffic}:${POSTGRES_PASSWORD:-traffic}@postgres:5432/${POSTGRES_DB:-traffic_incidents}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      HDFS_WEBHDFS_URL: ${HDFS_WEBHDFS_URL:-}
+      AIRFLOW_URL: http://airflow:8080/health
+      CCTV_EVIDENCE_DIR: /shared/evidence
+    volumes:
+      - ./:/app
+      - shared_evidence:/shared/evidence
+      - shared_datalake:/shared/datalake
+    command: >
+      streamlit run /app/src/streaming/streamlit_app.py
+      --server.address 0.0.0.0
+      --server.port 8501
+      --server.headless true
+    restart: unless-stopped
+
+  airflow:
+    image: apache/airflow:2.10.3
+    container_name: se363-airflow
+    profiles: ["airflow"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      PYTHONPATH: /opt/airflow/project
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      POSTGRES_DSN: postgresql://${POSTGRES_USER:-traffic}:${POSTGRES_PASSWORD:-traffic}@postgres:5432/${POSTGRES_DB:-traffic_incidents}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      HDFS_WEBHDFS_URL: ${HDFS_WEBHDFS_URL:-http://namenode:9870}
+      CCTV_LAKE_DIR: /shared/datalake
+      CCTV_EVIDENCE_DIR: /shared/evidence
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./:/opt/airflow/project
+      - shared_evidence:/shared/evidence
+      - shared_datalake:/shared/datalake
+    command: standalone
+    restart: unless-stopped
+
+  namenode:
+    image: apache/hadoop:3.4.1
+    container_name: se363-namenode
+    profiles: ["hadoop"]
+    hostname: namenode
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    environment:
+      ENSURE_NAMENODE_DIR: /tmp/hadoop-root/dfs/name
+      CORE-SITE.XML_fs.defaultFS: hdfs://namenode:9000
+      HDFS-SITE.XML_dfs.replication: "1"
+      HDFS-SITE.XML_dfs.webhdfs.enabled: "true"
+    command: ["hdfs", "namenode"]
+    restart: unless-stopped
+
+  datanode:
+    image: apache/hadoop:3.4.1
+    container_name: se363-datanode
+    profiles: ["hadoop"]
+    depends_on:
+      - namenode
+    environment:
+      CORE-SITE.XML_fs.defaultFS: hdfs://namenode:9000
+      HDFS-SITE.XML_dfs.replication: "1"
+      HDFS-SITE.XML_dfs.webhdfs.enabled: "true"
+    command: ["hdfs", "datanode"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  ivy_cache:
+  shared_evidence:
+  shared_datalake:

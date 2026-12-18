@@ -1,0 +1,868 @@
+{
+  "dataset": "C:\\Users\\khangkobe\\Desktop\\CCTV_Extra_Test",
+  "num_clips": 40,
+  "v2": {
+    "checkpoint": "C:\\Users\\khangkobe\\Desktop\\TrafficCollisionLab\\models\\r2plus1d_crash_verifier.pt",
+    "device": "cuda",
+    "threshold": 0.2939,
+    "temperature": 1.0797,
+    "input_size": 160,
+    "metrics": {
+      "threshold": 0.2939,
+      "optimal_f1_threshold": 0.0265,
+      "optimal_far_threshold": 0.9664,
+      "accuracy": 0.475,
+      "precision": 0.4848,
+      "recall": 0.8,
+      "specificity": 0.15,
+      "f1": 0.6038,
+      "macro_f1": 0.413,
+      "mcc": -0.0658,
+      "far": 0.85,
+      "roc_auc": 0.485,
+      "pr_auc": 0.5067,
+      "recall_at_far_5pct": 0.05,
+      "recall_at_far_10pct": 0.15,
+      "brier_score": 0.3582,
+      "ece": 0.3189,
+      "mean_confidence": 0.7591,
+      "mean_tp_confidence": 0.749,
+      "mean_fp_confidence": 0.7296,
+      "confidence_gap_tp_vs_fp": 0.0195,
+      "ci95_f1": [
+        0.4255,
+        0.7368
+      ],
+      "ci95_accuracy": [
+        0.325,
+        0.625
+      ],
+      "ci95_roc_auc": [
+        0.2995,
+        0.6726
+      ],
+      "confusion_matrix": [
+        [
+          3,
+          17
+        ],
+        [
+          4,
+          16
+        ]
+      ]
+    },
+    "subgroups": {
+      "accident/head-on": {
+        "tp": 4,
+        "fn": 0,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.8619,
+          0.6796,
+          0.4437,
+          0.419
+        ]
+      },
+      "accident/rear-end": {
+        "tp": 3,
+        "fn": 1,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.9829,
+          0.1633,
+          0.3054,
+          0.9225
+        ]
+      },
+      "accident/sideswipe": {
+        "tp": 4,
+        "fn": 0,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.9919,
+          0.8709,
+          0.6705,
+          0.9664
+        ]
+      },
+      "accident/single": {
+        "tp": 2,
+        "fn": 2,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.1585,
+          0.052,
+          0.8396,
+          0.7317
+        ]
+      },
+      "accident/t-bone": {
+        "tp": 3,
+        "fn": 1,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.6538,
+          0.7917,
+          0.2876,
+          0.8531
+        ]
+      },
+      "normal/tu-dat": {
+        "tp": 0,
+        "fn": 0,
+        "tn": 0,
+        "fp": 11,
+        "probs": [
+          0.7191,
+          0.6554,
+          0.4905,
+          0.4307,
+          0.4379,
+          0.4766,
+          0.9307,
+          0.9657,
+          0.995,
+          0.4248,
+          0.9861
+        ]
+      },
+      "normal/ucsd-highway": {
+        "tp": 0,
+        "fn": 0,
+        "tn": 3,
+        "fp": 6,
+        "probs": [
+          0.7816,
+          0.8702,
+          0.8937,
+          0.0265,
+          0.0743,
+          0.2592,
+          0.7091,
+          0.686,
+          0.9496
+        ]
+      }
+    },
+    "per_clip": [
+      {
+        "video": "accident/head-on/headon-nn.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.8619,
+        "pred": 1
+      },
+      {
+        "video": "accident/head-on/headon-rd.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.6796,
+        "pred": 1
+      },
+      {
+        "video": "accident/head-on/headon-sn.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.4437,
+        "pred": 1
+      },
+      {
+        "video": "accident/head-on/headon.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.419,
+        "pred": 1
+      },
+      {
+        "video": "accident/rear-end/rearend-rd.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.9829,
+        "pred": 1
+      },
+      {
+        "video": "accident/rear-end/rearend-sn.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.1633,
+        "pred": 0
+      },
+      {
+        "video": "accident/rear-end/rearend_2.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.3054,
+        "pred": 1
+      },
+      {
+        "video": "accident/rear-end/rearend_3.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.9225,
+        "pred": 1
+      },
+      {
+        "video": "accident/sideswipe/sideswipe-nn.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.9919,
+        "pred": 1
+      },
+      {
+        "video": "accident/sideswipe/sideswipe-rn.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.8709,
+        "pred": 1
+      },
+      {
+        "video": "accident/sideswipe/sideswipe.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.6705,
+        "pred": 1
+      },
+      {
+        "video": "accident/sideswipe/sideswipe_2.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.9664,
+        "pred": 1
+      },
+      {
+        "video": "accident/single/single-rd.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.1585,
+        "pred": 0
+      },
+      {
+        "video": "accident/single/single-rn.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.052,
+        "pred": 0
+      },
+      {
+        "video": "accident/single/single_2.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.8396,
+        "pred": 1
+      },
+      {
+        "video": "accident/single/single_3.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.7317,
+        "pred": 1
+      },
+      {
+        "video": "accident/t-bone/tbone_3.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.6538,
+        "pred": 1
+      },
+      {
+        "video": "accident/t-bone/tbone_4.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.7917,
+        "pred": 1
+      },
+      {
+        "video": "accident/t-bone/tbone_5.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.2876,
+        "pred": 0
+      },
+      {
+        "video": "accident/t-bone/tbone_6.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.8531,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v1.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.7191,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v10.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.6554,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v14.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.4905,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v23.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.4307,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v27.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.4379,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v29.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.4766,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v3.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.9307,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v37.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.9657,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v39.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.995,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v43.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.4248,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v8.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.9861,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_heavy_01.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.7816,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_heavy_02.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.8702,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_heavy_03.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.8937,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_light_01.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.0265,
+        "pred": 0
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_light_02.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.0743,
+        "pred": 0
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_light_03.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.2592,
+        "pred": 0
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_medium_01.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.7091,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_medium_02.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.686,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_medium_03.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.9496,
+        "pred": 1
+      }
+    ]
+  },
+  "v3": {
+    "checkpoint": "C:\\Users\\khangkobe\\Desktop\\TrafficCollisionLab\\models\\r2plus1d_crash_verifier_v3.pt",
+    "device": "cuda",
+    "threshold": 0.55,
+    "temperature": 0.7656,
+    "input_size": 160,
+    "metrics": {
+      "threshold": 0.55,
+      "optimal_f1_threshold": 0.0082,
+      "optimal_far_threshold": 0.9891,
+      "accuracy": 0.425,
+      "precision": 0.44,
+      "recall": 0.55,
+      "specificity": 0.3,
+      "f1": 0.4889,
+      "macro_f1": 0.4159,
+      "mcc": -0.1549,
+      "far": 0.7,
+      "roc_auc": 0.495,
+      "pr_auc": 0.5694,
+      "recall_at_far_5pct": 0.15,
+      "recall_at_far_10pct": 0.35,
+      "brier_score": 0.4433,
+      "ece": 0.4426,
+      "mean_confidence": 0.8501,
+      "mean_tp_confidence": 0.942,
+      "mean_fp_confidence": 0.855,
+      "confidence_gap_tp_vs_fp": 0.087,
+      "ci95_f1": [
+        0.2778,
+        0.6512
+      ],
+      "ci95_accuracy": [
+        0.275,
+        0.575
+      ],
+      "ci95_roc_auc": [
+        0.303,
+        0.6793
+      ],
+      "confusion_matrix": [
+        [
+          6,
+          14
+        ],
+        [
+          9,
+          11
+        ]
+      ]
+    },
+    "subgroups": {
+      "accident/head-on": {
+        "tp": 2,
+        "fn": 2,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.9855,
+          0.1459,
+          0.6704,
+          0.4452
+        ]
+      },
+      "accident/rear-end": {
+        "tp": 2,
+        "fn": 2,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.9999,
+          0.031,
+          0.08,
+          0.7679
+        ]
+      },
+      "accident/sideswipe": {
+        "tp": 3,
+        "fn": 1,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.9942,
+          0.9996,
+          0.2994,
+          0.9891
+        ]
+      },
+      "accident/single": {
+        "tp": 1,
+        "fn": 3,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.0404,
+          0.0174,
+          0.9675,
+          0.5273
+        ]
+      },
+      "accident/t-bone": {
+        "tp": 3,
+        "fn": 1,
+        "tn": 0,
+        "fp": 0,
+        "probs": [
+          0.9982,
+          0.9946,
+          0.0144,
+          0.9948
+        ]
+      },
+      "normal/tu-dat": {
+        "tp": 0,
+        "fn": 0,
+        "tn": 1,
+        "fp": 10,
+        "probs": [
+          0.6878,
+          0.9783,
+          0.8209,
+          0.4061,
+          0.9884,
+          0.8198,
+          0.7969,
+          0.7769,
+          1.0,
+          0.98,
+          0.9573
+        ]
+      },
+      "normal/ucsd-highway": {
+        "tp": 0,
+        "fn": 0,
+        "tn": 5,
+        "fp": 4,
+        "probs": [
+          0.4582,
+          0.8039,
+          0.9965,
+          0.0082,
+          0.7657,
+          0.5972,
+          0.2809,
+          0.0599,
+          0.5147
+        ]
+      }
+    },
+    "per_clip": [
+      {
+        "video": "accident/head-on/headon-nn.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.9855,
+        "pred": 1
+      },
+      {
+        "video": "accident/head-on/headon-rd.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.1459,
+        "pred": 0
+      },
+      {
+        "video": "accident/head-on/headon-sn.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.6704,
+        "pred": 1
+      },
+      {
+        "video": "accident/head-on/headon.mp4",
+        "subgroup": "accident/head-on",
+        "label": 1,
+        "prob": 0.4452,
+        "pred": 0
+      },
+      {
+        "video": "accident/rear-end/rearend-rd.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.9999,
+        "pred": 1
+      },
+      {
+        "video": "accident/rear-end/rearend-sn.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.031,
+        "pred": 0
+      },
+      {
+        "video": "accident/rear-end/rearend_2.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.08,
+        "pred": 0
+      },
+      {
+        "video": "accident/rear-end/rearend_3.mp4",
+        "subgroup": "accident/rear-end",
+        "label": 1,
+        "prob": 0.7679,
+        "pred": 1
+      },
+      {
+        "video": "accident/sideswipe/sideswipe-nn.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.9942,
+        "pred": 1
+      },
+      {
+        "video": "accident/sideswipe/sideswipe-rn.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.9996,
+        "pred": 1
+      },
+      {
+        "video": "accident/sideswipe/sideswipe.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.2994,
+        "pred": 0
+      },
+      {
+        "video": "accident/sideswipe/sideswipe_2.mp4",
+        "subgroup": "accident/sideswipe",
+        "label": 1,
+        "prob": 0.9891,
+        "pred": 1
+      },
+      {
+        "video": "accident/single/single-rd.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.0404,
+        "pred": 0
+      },
+      {
+        "video": "accident/single/single-rn.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.0174,
+        "pred": 0
+      },
+      {
+        "video": "accident/single/single_2.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.9675,
+        "pred": 1
+      },
+      {
+        "video": "accident/single/single_3.mp4",
+        "subgroup": "accident/single",
+        "label": 1,
+        "prob": 0.5273,
+        "pred": 0
+      },
+      {
+        "video": "accident/t-bone/tbone_3.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.9982,
+        "pred": 1
+      },
+      {
+        "video": "accident/t-bone/tbone_4.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.9946,
+        "pred": 1
+      },
+      {
+        "video": "accident/t-bone/tbone_5.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.0144,
+        "pred": 0
+      },
+      {
+        "video": "accident/t-bone/tbone_6.mp4",
+        "subgroup": "accident/t-bone",
+        "label": 1,
+        "prob": 0.9948,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v1.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.6878,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v10.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.9783,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v14.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.8209,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v23.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.4061,
+        "pred": 0
+      },
+      {
+        "video": "normal/tu-dat/tu_v27.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.9884,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v29.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.8198,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v3.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.7969,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v37.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.7769,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v39.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 1.0,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v43.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.98,
+        "pred": 1
+      },
+      {
+        "video": "normal/tu-dat/tu_v8.mov",
+        "subgroup": "normal/tu-dat",
+        "label": 0,
+        "prob": 0.9573,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_heavy_01.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.4582,
+        "pred": 0
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_heavy_02.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.8039,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_heavy_03.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.9965,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_light_01.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.0082,
+        "pred": 0
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_light_02.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.7657,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_light_03.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.5972,
+        "pred": 1
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_medium_01.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.2809,
+        "pred": 0
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_medium_02.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.0599,
+        "pred": 0
+      },
+      {
+        "video": "normal/ucsd-highway/ucsd_medium_03.mp4",
+        "subgroup": "normal/ucsd-highway",
+        "label": 0,
+        "prob": 0.5147,
+        "pred": 0
+      }
+    ]
+  }
+}

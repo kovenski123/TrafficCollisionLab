@@ -1,0 +1,102 @@
+{
+  "best_f1": 0.9067,
+  "optimal_threshold": 0.2939,
+  "temperature": 1.0797,
+  "input_size": 160,
+  "val_final": {
+    "threshold": 0.2939,
+    "optimal_f1_threshold": 0.2939,
+    "accuracy": 0.9286,
+    "precision": 0.9487,
+    "recall": 0.9487,
+    "specificity": 0.8824,
+    "f1": 0.9487,
+    "macro_f1": 0.9155,
+    "mcc": 0.8311,
+    "far": 0.1176,
+    "roc_auc": 0.9412,
+    "pr_auc": 0.9701,
+    "recall_at_far_5pct": 0.5385,
+    "recall_at_far_10pct": 0.5897,
+    "brier_score": 0.0907,
+    "ece": 0.0749,
+    "mean_confidence": 0.8759,
+    "mean_tp_confidence": 0.8565,
+    "mean_fp_confidence": 0.8905,
+    "confidence_gap_tp_vs_fp": -0.034,
+    "ci95_f1": [
+      0.8889,
+      1.0
+    ],
+    "ci95_accuracy": [
+      0.8571,
+      1.0
+    ],
+    "ci95_roc_auc": [
+      0.8606,
+      1.0
+    ],
+    "confusion_matrix": [
+      [
+        15,
+        2
+      ],
+      [
+        2,
+        37
+      ]
+    ],
+    "avg_clip_latency_ms": 181.87,
+    "p95_clip_latency_ms": 185.01,
+    "throughput_clips_per_sec": 5.5,
+    "temperature": 1.0797
+  },
+  "test_final": {
+    "threshold": 0.2939,
+    "optimal_f1_threshold": 0.4337,
+    "accuracy": 0.6562,
+    "precision": 0.6,
+    "recall": 0.9375,
+    "specificity": 0.375,
+    "f1": 0.7317,
+    "macro_f1": 0.6267,
+    "mcc": 0.378,
+    "far": 0.625,
+    "roc_auc": 0.8945,
+    "pr_auc": 0.9131,
+    "recall_at_far_5pct": 0.5625,
+    "recall_at_far_10pct": 0.625,
+    "brier_score": 0.1449,
+    "ece": 0.1341,
+    "mean_confidence": 0.7011,
+    "mean_tp_confidence": 0.7787,
+    "mean_fp_confidence": 0.5,
+    "confidence_gap_tp_vs_fp": 0.2788,
+    "ci95_f1": [
+      0.55,
+      0.878
+    ],
+    "ci95_accuracy": [
+      0.5,
+      0.8438
+    ],
+    "ci95_roc_auc": [
+      0.7738,
+      0.9833
+    ],
+    "confusion_matrix": [
+      [
+        6,
+        10
+      ],
+      [
+        1,
+        15
+      ]
+    ],
+    "avg_clip_latency_ms": 8969.75,
+    "p95_clip_latency_ms": 10533.71,
+    "throughput_clips_per_sec": 0.11,
+    "temperature": 1.0797
+  }
+}

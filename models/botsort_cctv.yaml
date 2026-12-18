@@ -1,0 +1,15 @@
+# Tuned BoT-SORT hyperparameters for fixed CCTV traffic collision tracking.
+# Fixed CCTV cameras have a static background, so gmc_method is disabled ("none")
+# to avoid false global-motion drift and save edge CPU overhead.
+tracker_type: botsort
+track_high_thresh: 0.45
+track_low_thresh: 0.08
+new_track_thresh: 0.55
+track_buffer: 45
+match_thresh: 0.85
+fuse_score: true
+gmc_method: none
+proximity_thresh: 0.5
+appearance_thresh: 0.25
+# Fast edge default; enable with_reid: true when running on dedicated GPU for dense intersections.
+with_reid: false
