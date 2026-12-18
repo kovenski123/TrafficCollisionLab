@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
+from statistics import median
 from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 
 from src.config import STAGE1_TRIGGER_THRESHOLD
@@ -92,6 +93,7 @@ class _TrackObservation:
     vx: float
     vy: float
     speed: float
+    motion_observed: bool = True
 
 
 @dataclass
@@ -103,6 +105,30 @@ class TrackHistory:
     observations: Deque[_TrackObservation] = field(default_factory=lambda: deque(maxlen=25))
     peak_recent_speed: float = 0.0
     baseline_aspect_ratio: float = 1.0
+    small_box_height_px: float = 0.0
+
+    def _small_box_velocity(
+        self, timestamp: float, ground_pt: Tuple[float, float],
+    ) -> Tuple[float, float, bool]:
+        # Observe displacement across multiple timestamps, not one jittery frame.
+        # The gate is in image pixels, never divided by a small box dimension.
+        measurements = []
+        for recent in reversed(self.observations):
+            age = timestamp - recent.timestamp
+            if age > 0.32 or recent.bbox[3] - recent.bbox[1] > self.small_box_height_px:
+                break
+            if age >= 0.12:
+                measurements.append(
+                    ((ground_pt[0] - recent.ground_pt[0]) / age,
+                     (ground_pt[1] - recent.ground_pt[1]) / age, age)
+                )
+        if len(measurements) < 2:
+            return 0.0, 0.0, False
+        vx = median(m[0] for m in measurements)
+        vy = median(m[1] for m in measurements)
+        if math.hypot(vx, vy) * median(m[2] for m in measurements) <= 3.0:
+            return 0.0, 0.0, True
+        return vx, vy, True
 
     def update(self, timestamp: float, bbox: Sequence[float], alpha: float = 0.45) -> _TrackObservation:
         x1, y1, x2, y2 = float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3])
@@ -111,6 +137,19 @@ class TrackHistory:
         cx = 0.5 * (x1 + x2)
         ground_pt = (cx, y2)  # Bottom-center ground contact point reduces CCTV perspective error
         aspect_ratio = w / h
+
+        is_small = 0.0 < h <= self.small_box_height_px
+        if self.observations and self.small_box_height_px > 0.0:
+            prev = self.observations[-1]
+            if timestamp <= prev.timestamp:
+                return prev
+            if timestamp - prev.timestamp > 0.35 and (
+                is_small or prev.bbox[3] - prev.bbox[1] <= self.small_box_height_px
+            ):
+                # Do not interpret a newly reacquired observation as deceleration
+                # or direction change across a gap with no measurements.
+                self.observations.clear()
+                self.peak_recent_speed = 0.0
 
         if not self.observations:
             obs = _TrackObservation(
@@ -121,6 +160,7 @@ class TrackHistory:
                 vx=0.0,
                 vy=0.0,
                 speed=0.0,
+                motion_observed=not is_small,
             )
             self.baseline_aspect_ratio = aspect_ratio
             self.observations.append(obs)
@@ -131,7 +171,12 @@ class TrackHistory:
         raw_vx = (ground_pt[0] - prev.ground_pt[0]) / dt
         raw_vy = (ground_pt[1] - prev.ground_pt[1]) / dt
 
-        if len(self.observations) == 1:
+        motion_observed = True
+        small_pair = is_small and prev.bbox[3] - prev.bbox[1] <= self.small_box_height_px
+        # Retain the original rapid-motion path for clearly resolved displacement.
+        if small_pair and math.hypot(raw_vx, raw_vy) * dt <= 6.0:
+            vx, vy, motion_observed = self._small_box_velocity(timestamp, ground_pt)
+        elif len(self.observations) == 1 or not prev.motion_observed:
             vx, vy = raw_vx, raw_vy
         else:
             vx = alpha * raw_vx + (1.0 - alpha) * prev.vx
@@ -150,11 +195,12 @@ class TrackHistory:
             vx=vx,
             vy=vy,
             speed=speed,
+            motion_observed=motion_observed,
         )
         self.observations.append(obs)
 
         # Rolling peak speed over recent ~1.2 seconds (excluding current frame)
-        recent_speeds = [o.speed for o in list(self.observations)[-12:-1]]
+        recent_speeds = [o.speed for o in list(self.observations)[-12:-1] if o.motion_observed]
         self.peak_recent_speed = max(recent_speeds) if recent_speeds else speed
         return obs
 
@@ -164,7 +210,7 @@ class TrackHistory:
 
     def deceleration_ratio(self) -> float:
         """Fractional drop from recent peak speed (0..1); requires prior motion > 25 px/s and >= 8px travel."""
-        if len(self.observations) < 3:
+        if len(self.observations) < 3 or not self.latest.motion_observed:
             return 0.0
         peak = self.peak_recent_speed
         if peak < 25.0:
@@ -182,7 +228,7 @@ class TrackHistory:
             return 0.0
         ref = self.observations[-4]
         curr = self.latest
-        if ref.speed < 20.0 or curr.speed < 10.0:
+        if not ref.motion_observed or not curr.motion_observed or ref.speed < 20.0 or curr.speed < 10.0:
             return 0.0
         if math.hypot(curr.ground_pt[0] - ref.ground_pt[0], curr.ground_pt[1] - ref.ground_pt[1]) < 8.0:
             return 0.0
@@ -205,7 +251,7 @@ class TrackHistory:
             return 0.0
         ratio_jump = self.latest.aspect_ratio / max(0.2, self.baseline_aspect_ratio)
         decel = self.deceleration_ratio()
-        if ratio_jump >= 1.45 and (decel >= 0.45 or self.latest.speed < 20.0):
+        if ratio_jump >= 1.45 and (decel >= 0.45 or (self.latest.motion_observed and self.latest.speed < 20.0)):
             return min(1.0, 0.55 + 0.45 * min(1.0, (ratio_jump - 1.3) / 0.8))
         return 0.0
 
@@ -219,6 +265,8 @@ def _compute_pairwise_ttc(
     dx = obs_b.ground_pt[0] - obs_a.ground_pt[0]
     dy = (obs_b.ground_pt[1] - obs_a.ground_pt[1]) * float(perspective_y_scale)
     dist = math.hypot(dx, dy)
+    if not obs_a.motion_observed or not obs_b.motion_observed:
+        return dist, 99.0
     if dist < 1e-3:
         return 0.0, 0.0
     rvx = obs_b.vx - obs_a.vx
@@ -302,9 +350,12 @@ class KinematicAnomalyDetector:
         self,
         trigger_threshold: float = STAGE1_TRIGGER_THRESHOLD,
         track_ttl_sec: float = 3.0,
+        *,
+        enable_small_box_motion_filter: bool = False,
     ) -> None:
         self.trigger_threshold = float(trigger_threshold)
         self.track_ttl_sec = float(track_ttl_sec)
+        self.enable_small_box_motion_filter = bool(enable_small_box_motion_filter)
         self._tracks_by_cam: Dict[str, Dict[int, TrackHistory]] = {}
         self._sanitizers_by_cam: Dict[str, TrackingSanitizer] = {}
         self._projectors_by_cam: Dict[str, RoadPlaneProjector] = {}
@@ -340,9 +391,13 @@ class KinematicAnomalyDetector:
             sanitizer.update_track(tid, float(timestamp), bbox, frame_shape)
             if tid not in cam_tracks:
                 cam_tracks[tid] = TrackHistory(track_id=tid, cls_id=cls_id)
-            else:
-                cam_tracks[tid].cls_id = cls_id
-            obs = cam_tracks[tid].update(timestamp=float(timestamp), bbox=bbox)
+            track = cam_tracks[tid]
+            track.cls_id = cls_id
+            track.small_box_height_px = (
+                max(12.0, min(28.0, frame_shape[0] * 0.045))
+                if self.enable_small_box_motion_filter and cls_id in VEHICLE_CLASSES else 0.0
+            )
+            obs = track.update(timestamp=float(timestamp), bbox=bbox)
             h_px = max(12.0, float(bbox[3]) - float(bbox[1]))
             projector.observe_vehicle(obs.ground_pt[1], h_px, frame_shape)
             b_pos = projector.project(obs.ground_pt, frame_shape, local_height=h_px)
@@ -374,7 +429,7 @@ class KinematicAnomalyDetector:
         active_tracks = [cam_tracks[tid] for tid in active_ids if tid in cam_tracks]
         vehicle_tracks = [t for t in active_tracks if t.cls_id in VEHICLE_CLASSES]
 
-        speeds = [t.latest.speed for t in vehicle_tracks if len(t.observations) >= 2]
+        speeds = [t.latest.speed for t in vehicle_tracks if len(t.observations) >= 2 and t.latest.motion_observed]
         avg_speed = sum(speeds) / len(speeds) if speeds else 0.0
 
         best_score = 0.0
@@ -414,7 +469,7 @@ class KinematicAnomalyDetector:
                     0.0,
                     round(fall_score, 4),
                     0.5,
-                    round(1.0 if tr.latest.speed < 15.0 else 0.0, 4),
+                    round(1.0 if tr.latest.motion_observed and tr.latest.speed < 15.0 else 0.0, 4),
                 ]
 
         # 2) Pairwise collision interaction analysis (suppresses parallel-lane 2D overlap FPs!)
@@ -524,9 +579,13 @@ class KinematicAnomalyDetector:
                     lbl_a = format_vehicle_vi(ta.cls_id, ta.track_id)
                     lbl_b = format_vehicle_vi(tb.cls_id, tb.track_id)
                     best_involved_label = f"{lbl_a} ↔ {lbl_b}"
-                    best_collision_type = classify_collision_mechanism(
-                        ta.latest.vx, ta.latest.vy, tb.latest.vx, tb.latest.vy,
-                        max_defl=max_defl, fall_score=fall_pair,
+                    best_collision_type = (
+                        classify_collision_mechanism(
+                            ta.latest.vx, ta.latest.vy, tb.latest.vx, tb.latest.vy,
+                            max_defl=max_defl, fall_score=fall_pair,
+                        )
+                        if fall_pair >= 0.5 or (ta.latest.motion_observed and tb.latest.motion_observed)
+                        else ""
                     )
                     best_interaction_level = (
                         "ACCIDENT" if (kinematic_shock >= 0.30 or fall_pair >= 0.5)
@@ -536,8 +595,10 @@ class KinematicAnomalyDetector:
                     best_ids = [ta.track_id, tb.track_id]
                     best_boxes = [ta.latest.bbox, tb.latest.bbox]
                     stall_flag = 1.0 if (
-                        (ta.peak_recent_speed > 25.0 and ta.latest.speed < 0.35 * ta.peak_recent_speed)
-                        or (tb.peak_recent_speed > 25.0 and tb.latest.speed < 0.35 * tb.peak_recent_speed)
+                        (ta.latest.motion_observed and ta.peak_recent_speed > 25.0
+                         and ta.latest.speed < 0.35 * ta.peak_recent_speed)
+                        or (tb.latest.motion_observed and tb.peak_recent_speed > 25.0
+                            and tb.latest.speed < 0.35 * tb.peak_recent_speed)
                     ) else 0.0
                     best_features = [
                         round(max_decel, 4),

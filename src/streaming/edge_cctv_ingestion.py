@@ -235,6 +235,9 @@ class EdgeCCTVIngestionWorker:
         enable_motion_gate: bool = True,
         enable_small_roi_zoom: bool = True,
         target_fps: float = TARGET_STREAM_FPS,
+        enable_small_box_motion_filter: bool = False,
+        detector_conf: float = 0.25,
+        frame_trace_jsonl: Optional[Path] = None,
     ) -> None:
         self.bootstrap_servers = bootstrap_servers
         self.topic = topic
@@ -249,6 +252,17 @@ class EdgeCCTVIngestionWorker:
         self.enable_motion_gate = bool(enable_motion_gate)
         self.enable_small_roi_zoom = bool(enable_small_roi_zoom)
         self.target_fps = float(target_fps)
+        self.detector_conf = float(detector_conf)
+        if not 0 < self.detector_conf <= 1:
+            raise ValueError("detector_conf must be in (0, 1]")
+        self.frame_trace_jsonl = Path(frame_trace_jsonl) if frame_trace_jsonl is not None else None
+        if self.frame_trace_jsonl is not None:
+            if not self.dry_run:
+                raise ValueError("Frame tracing is available only in dry-run mode")
+            if self.output_jsonl is not None and self.output_jsonl.resolve() == self.frame_trace_jsonl.resolve():
+                raise ValueError("Frame trace and incident output must use different files")
+            self.frame_trace_jsonl.parent.mkdir(parents=True, exist_ok=True)
+        self._trace_lock = threading.Lock()
 
         self._producer: Any = None
         if not self.dry_run:
@@ -261,7 +275,10 @@ class EdgeCCTVIngestionWorker:
         self._ring_buffers: Dict[str, FrameRingBuffer] = {}
         self._pending_evidence: List[_PendingIncidentEvidence] = []
 
-        self.kinematics = KinematicAnomalyDetector(trigger_threshold=STAGE1_TRIGGER_THRESHOLD)
+        self.kinematics = KinematicAnomalyDetector(
+            trigger_threshold=STAGE1_TRIGGER_THRESHOLD,
+            enable_small_box_motion_filter=enable_small_box_motion_filter,
+        )
         ckpt_path = Path(verifier_ckpt) if verifier_ckpt else _resolve_default_verifier_ckpt()
         self.verifier = SpatioTemporalCrashVerifier(checkpoint_path=ckpt_path)
         self.cooldown = AlertCooldownManager(
@@ -278,6 +295,7 @@ class EdgeCCTVIngestionWorker:
             "incidents_emitted": 0,
             "verifier_mode": self.verifier.mode,
             "tracker_yaml": self.tracker_yaml,
+            "small_box_motion_filter": bool(enable_small_box_motion_filter),
         }
 
     def _init_kafka_producer(self) -> None:
@@ -310,6 +328,14 @@ class EdgeCCTVIngestionWorker:
     def stats(self) -> Dict[str, Any]:
         return dict(self._stats)
 
+    def _trace_frame(self, camera_id: str, video_time_s: float, status: str, **details: Any) -> None:
+        # Opt-in developer trace; no image pixels or source URL/credentials.
+        if self.frame_trace_jsonl is None:
+            return
+        row = {"camera_id": camera_id, "video_time_s": round(video_time_s, 6), "status": status, **details}
+        with self._trace_lock, self.frame_trace_jsonl.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
+
     def _detect_and_track(
         self,
         camera_id: str,
@@ -337,7 +363,7 @@ class EdgeCCTVIngestionWorker:
                 persist=True,
                 tracker=self.tracker_yaml,
                 classes=[0, 1, 2, 3, 5, 7],
-                conf=0.25,
+                conf=self.detector_conf,
                 imgsz=imgsz,
                 verbose=False,
             )
@@ -353,6 +379,7 @@ class EdgeCCTVIngestionWorker:
                         dets.append(
                             {
                                 "track_id": int(tid),
+                                "origin": "full_frame_track",
                                 "cls_id": int(cls_id),
                                 "conf": float(conf),
                                 "bbox": [float(box[0]), float(box[1]), float(box[2]), float(box[3])],
@@ -364,13 +391,16 @@ class EdgeCCTVIngestionWorker:
             if self.enable_small_roi_zoom and motion_rois:
                 h, w = frame_bgr.shape[:2]
                 frame_area = float(max(1, h * w))
-                next_synth_id = 90000
                 for roi in motion_rois[:1]:
                     rx1, ry1, rx2, ry2 = [int(v) for v in roi]
                     roi_area = float(max(1, (rx2 - rx1) * (ry2 - ry1)))
                     if roi_area / frame_area >= 0.15 or roi_area < 400.0:
                         continue
-                    in_roi = sum(1 for d in dets if bbox_iou(d["bbox"], roi) > 0.05)
+                    in_roi = sum(
+                        1 for d in dets
+                        if rx1 <= (d["bbox"][0] + d["bbox"][2]) * 0.5 <= rx2
+                        and ry1 <= (d["bbox"][1] + d["bbox"][3]) * 0.5 <= ry2
+                    )
                     if in_roi >= 2:
                         continue
                     pad_x = max(24, int((rx2 - rx1) * 0.4))
@@ -380,13 +410,18 @@ class EdgeCCTVIngestionWorker:
                     crop = frame_bgr[cy1:cy2, cx1:cx2]
                     if crop.size == 0:
                         continue
-                    sub_res = model.predict(
-                        crop,
-                        classes=[0, 1, 2, 3, 5, 7],
-                        conf=0.22,
-                        imgsz=640,
-                        verbose=False,
-                    )
+                    try:
+                        sub_res = model.predict(
+                            crop,
+                            classes=[0, 1, 2, 3, 5, 7],
+                            conf=0.22,
+                            imgsz=640,
+                            verbose=False,
+                        )
+                    except Exception as exc:
+                        # An optional crop error must not discard successful full-frame tracks.
+                        print(f"[EdgeCCTV] ROI zoom failed ({type(exc).__name__}); keeping full-frame tracks.")
+                        continue
                     if sub_res and sub_res[0].boxes is not None and len(sub_res[0].boxes) > 0:
                         s_xyxy = sub_res[0].boxes.xyxy.cpu().numpy()
                         s_cls = sub_res[0].boxes.cls.cpu().numpy()
@@ -402,13 +437,12 @@ class EdgeCCTVIngestionWorker:
                                 continue
                             dets.append(
                                 {
-                                    "track_id": next_synth_id,
+                                    "origin": "roi_frame_box",
                                     "cls_id": int(sc),
                                     "conf": float(sf),
                                     "bbox": mapped,
                                 }
                             )
-                            next_synth_id += 1
             return dets
         except Exception as exc:
             print(f"[EdgeCCTV] YOLO/BoT-SORT error ({exc}); disabling YOLO for this run.")
@@ -583,13 +617,17 @@ class EdgeCCTVIngestionWorker:
 
         if self.enable_motion_gate and not motion["is_active"]:
             self._stats["frames_skipped_motion"] += 1
+            self._trace_frame(camera_id, impact_time_s, "motion_gate_skip",
+                              motion_energy=float(motion["motion_energy"]))
             return emitted
 
         self._stats["frames_yolo_active"] += 1
         detections = self._detect_and_track(camera_id, frame_bgr, source_type, motion["motion_rois"])
         kin = self.kinematics.update(
             camera_id=camera_id,
-            detections=detections,
+            # Crop-only detections have no persistent association. Never infer speed
+            # or a collision trajectory from their per-frame ordering.
+            detections=[d for d in detections if d.get("origin") != "roi_frame_box"],
             timestamp=frame_epoch_s,
             frame_shape=(frame_bgr.shape[0], frame_bgr.shape[1]),
         )
@@ -605,6 +643,40 @@ class EdgeCCTVIngestionWorker:
             bbox_roi=kin.get("candidate_roi"),
             involved_track_ids=kin.get("involved_track_ids"),
         )
+
+        if self.frame_trace_jsonl is not None:
+            if triggered:
+                status = "verified_hit" if is_hit else "verified_below_threshold"
+            elif not self._yolo_available and source_type != "demo":
+                status = "detector_unavailable"
+            elif not kin["should_trigger_verifier"]:
+                status = "kinematic_gate_skip"
+            elif len(ring_buf) < self.verifier.num_frames:
+                status = "insufficient_video_context"
+            else:
+                status = "trained_verifier_unavailable"
+            self._trace_frame(
+                camera_id, impact_time_s, status,
+                motion_energy=float(motion["motion_energy"]),
+                detector_conf=self.detector_conf,
+                small_box_motion_filter=self.kinematics.enable_small_box_motion_filter,
+                boxes=[
+                    {"track_id": (None if d.get("origin") == "roi_frame_box" else int(d["track_id"])),
+                     "origin": d.get("origin", "demo_track"),
+                     "confidence": float(d["conf"]), "bbox": [float(x) for x in d["bbox"]]}
+                    for d in detections
+                ],
+                kinematic_score=float(kin["kinematic_anomaly_score"]),
+                trigger_reason=kin.get("trigger_reason"),
+                candidate_roi=[int(x) for x in (kin.get("candidate_roi") or [])],
+                verifier_mode=self.verifier.mode,
+                verifier_score=stage2_prob if triggered else None,
+                verifier_threshold=self.verifier.alert_threshold if triggered and self.verifier.mode == "r2plus1d_trained" else (
+                    STAGE2_CONFIRM_THRESHOLD if triggered else None
+                ),
+                alert_queued=bool(fire_alert),
+                processing_ms=round((time.perf_counter() - t0) * 1000, 2),
+            )
 
         if fire_alert:
             edge_ms = (time.perf_counter() - t0) * 1000.0
@@ -696,6 +768,7 @@ class EdgeCCTVIngestionWorker:
                     if max_seconds > 0.0 and video_t > max_seconds:
                         break
                     if (frame_idx - 1) % stride != 0:
+                        self._trace_frame(camera_id, video_t, "sampling_skip")
                         continue
                     if replay_paced:
                         due = start_wall + video_t
@@ -749,7 +822,19 @@ def main() -> None:
     parser.add_argument("--max-seconds", type=float, default=0.0)
     parser.add_argument("--target-fps", type=float, default=TARGET_STREAM_FPS)
     parser.add_argument("--disable-motion-gate", action="store_true")
+    parser.add_argument("--enable-small-box-motion-filter", action="store_true",
+                        help="Ablation: suppress subpixel/small bouncing-box motion without changing the box")
+    parser.add_argument("--disable-small-roi-zoom", action="store_true", help="Ablation: disable zoom pass")
+    parser.add_argument("--detector-conf", type=float, default=0.25,
+                        help="YOLO minimum proposal confidence, not the event alert threshold")
+    parser.add_argument("--frame-trace-jsonl", default="",
+                        help="Append frame-level decisions and boxes (dry-run single local file only)")
+
     args = parser.parse_args()
+    if args.frame_trace_jsonl and (not args.dry_run or not args.source or not Path(args.source).is_file() or args.loop):
+        parser.error("--frame-trace-jsonl requires --dry-run and a single local file without --loop")
+    if not 0 < args.detector_conf <= 1:
+        parser.error("--detector-conf must be in (0, 1]")
 
     worker = EdgeCCTVIngestionWorker(
         bootstrap_servers=args.bootstrap_servers,
@@ -760,7 +845,11 @@ def main() -> None:
         dry_run=args.dry_run,
         output_jsonl=Path(args.output_jsonl) if args.output_jsonl else None,
         enable_motion_gate=not args.disable_motion_gate,
+        enable_small_roi_zoom=not args.disable_small_roi_zoom,
         target_fps=args.target_fps,
+        enable_small_box_motion_filter=args.enable_small_box_motion_filter,
+        detector_conf=args.detector_conf,
+        frame_trace_jsonl=Path(args.frame_trace_jsonl) if args.frame_trace_jsonl else None,
     )
 
     def _handle_sig(_sig: int, _frame: Any) -> None:
