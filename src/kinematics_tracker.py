@@ -352,10 +352,12 @@ class KinematicAnomalyDetector:
         track_ttl_sec: float = 3.0,
         *,
         enable_small_box_motion_filter: bool = False,
+        capture_candidates: bool = False,
     ) -> None:
         self.trigger_threshold = float(trigger_threshold)
         self.track_ttl_sec = float(track_ttl_sec)
         self.enable_small_box_motion_filter = bool(enable_small_box_motion_filter)
+        self.capture_candidates = capture_candidates
         self._tracks_by_cam: Dict[str, Dict[int, TrackHistory]] = {}
         self._sanitizers_by_cam: Dict[str, TrackingSanitizer] = {}
         self._projectors_by_cam: Dict[str, RoadPlaneProjector] = {}
@@ -428,6 +430,7 @@ class KinematicAnomalyDetector:
         active_ids = list(dict.fromkeys(active_ids))
         active_tracks = [cam_tracks[tid] for tid in active_ids if tid in cam_tracks]
         vehicle_tracks = [t for t in active_tracks if t.cls_id in VEHICLE_CLASSES]
+        candidates = []
 
         speeds = [t.latest.speed for t in vehicle_tracks if len(t.observations) >= 2 and t.latest.motion_observed]
         avg_speed = sum(speeds) / len(speeds) if speeds else 0.0
@@ -452,6 +455,9 @@ class KinematicAnomalyDetector:
             if _touches_border(tr.latest.bbox):
                 continue
             fall_score = tr.motorcycle_fall_score()
+            if self.capture_candidates and fall_score > 0.0:
+                candidates.append({"track_ids": [tr.track_id], "score": round(fall_score, 4),
+                                   "passes_threshold": fall_score >= self.trigger_threshold})
             if fall_score > best_score:
                 best_score = fall_score
                 v_lbl = format_vehicle_vi(tr.cls_id, tr.track_id)
@@ -561,6 +567,9 @@ class KinematicAnomalyDetector:
                         0.45 * proximity_factor + 0.40 * kinematic_shock + 0.25 * convergence_signal,
                     )
 
+                if self.capture_candidates and pair_score > 0.0:
+                    candidates.append({"track_ids": [ta.track_id, tb.track_id], "score": round(pair_score, 4),
+                                       "passes_threshold": pair_score >= self.trigger_threshold})
                 if pair_score > best_score:
                     best_score = pair_score
                     reasons = []
@@ -654,4 +663,5 @@ class KinematicAnomalyDetector:
             "trigger_reason": best_reason,
             "congestion_level": congestion,
             "track_vectors": track_vectors,
+            **({"kinematic_candidates": candidates} if self.capture_candidates else {}),
         }

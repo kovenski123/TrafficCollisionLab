@@ -50,11 +50,36 @@ class FrameRingBuffer:
 
     def get_recent_frames(self, count: int) -> List[Any]:
         """Return up to `count` most recent frames in chronological order."""
+        return [frame for _, frame in self.get_recent_entries(count)]
+
+    def get_recent_entries(self, count: int) -> List[Tuple[float, Any]]:
         if count <= 0:
             return []
         with self._lock:
-            items = list(self._buffer)[-count:]
-            return [f for _, f in items]
+            return list(self._buffer)[-count:]
+
+    def sample_past_window(self, duration_s: float, count: int) -> List[Tuple[float, Any]]:
+        """Sample equally spaced targets ending at the latest frame; require full history."""
+        from bisect import bisect_left
+
+        if count < 1 or duration_s <= 0:
+            return []
+        with self._lock:
+            items = list(self._buffer)
+        if not items or items[-1][0] - items[0][0] + 1e-6 < duration_s:
+            return []
+        timestamps = [timestamp for timestamp, _ in items]
+        start = timestamps[-1] - duration_s
+        first = max(0, bisect_left(timestamps, start) - 1)
+        max_gap = max(0.35, 3.0 / self.fps)
+        if any(b - a > max_gap for a, b in zip(timestamps[first:], timestamps[first + 1:])):
+            return []
+        selected = []
+        for i in range(count):
+            target = start + duration_s * i / max(1, count - 1)
+            index = min(len(items) - 1, bisect_left(timestamps, target - 1e-6))
+            selected.append(items[index])
+        return selected
 
     def get_window(self, start_ts: float, end_ts: float) -> List[Any]:
         """Return all frames with start_ts <= timestamp <= end_ts in chronological order."""
@@ -102,6 +127,8 @@ class AlertCooldownManager:
         is_hit: bool,
         bbox_roi: Optional[Sequence[float]] = None,
         involved_track_ids: Optional[Iterable[int]] = None,
+        *,
+        diagnostics: Optional[Dict[str, str]] = None,
     ) -> bool:
         """Record a frame/window verdict and return True only when a fresh alert should fire."""
         ts = float(timestamp)
@@ -120,25 +147,31 @@ class AlertCooldownManager:
             # Check if this incident is already covered by an active cooldown BEFORE accumulating votes
             if is_hit:
                 for rec in active:
-                    if tracks and rec.track_ids and (tracks & rec.track_ids):
-                        return False
-                    if roi and rec.bbox and bbox_iou(roi, rec.bbox) >= self.iou_threshold:
-                        return False
-                    if not tracks and not roi:
+                    if ((tracks and rec.track_ids and (tracks & rec.track_ids))
+                            or (roi and rec.bbox and bbox_iou(roi, rec.bbox) >= self.iou_threshold)
+                            or (not tracks and not roi)):
+                        if diagnostics is not None:
+                            diagnostics["alert_decision"] = "cooldown"
                         return False
 
             votes = self._votes.setdefault(camera_id, deque(maxlen=self.window_size))
             votes.append(bool(is_hit))
 
             if not is_hit:
+                if diagnostics is not None:
+                    diagnostics["alert_decision"] = "no_verifier_hit"
                 return False
 
             if sum(1 for v in votes if v) < self.min_hits:
+                if diagnostics is not None:
+                    diagnostics["alert_decision"] = "waiting_for_hysteresis"
                 return False
 
             # Fire alert and register cooldown; clear vote window to prevent immediate double-fire
             active.append(_CooldownRecord(timestamp=ts, bbox=roi, track_ids=tracks))
             votes.clear()
+            if diagnostics is not None:
+                diagnostics["alert_decision"] = "queued"
             return True
 
 
